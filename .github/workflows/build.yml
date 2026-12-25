@@ -1,0 +1,67 @@
+name: Build Portal APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          # لا نفعّل cache هنا حتى لا يتطلب setup-node ملف lock غير موجود.
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Check JavaScript syntax
+        run: npm run check
+  build-apk:
+    needs: validate
+    if: ${{ vars.PORTAL_URL != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Node dependencies
+        run: npm install --no-audit --no-fund
+      - name: Configure Android app
+        env:
+          PORTAL_URL: ${{ vars.PORTAL_URL }}
+        run: |
+          node -e "const fs=require('fs'); const u=new URL(process.env.PORTAL_URL); if(u.protocol!=='https:') throw new Error('PORTAL_URL must use HTTPS'); fs.writeFileSync('capacitor.config.json', JSON.stringify({appId:'ye.school.todaypioneers.portal',appName:'بوابة طلائع الغد الذكية',webDir:'www',server:{url:u.toString(),cleartext:false},android:{allowMixedContent:false}},null,2));"
+          npm install @capacitor/android@^6.2.1 --no-audit --no-fund
+          npx cap add android
+          npx cap sync android
+      - name: Build installable APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: today-pioneers-portal-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+  apk-configuration-notice:
+    needs: validate
+    if: ${{ vars.PORTAL_URL == '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain required website URL
+        run: echo 'APK build skipped. Add the deployed HTTPS website URL as a GitHub Actions repository variable named PORTAL_URL, then run the workflow again.'

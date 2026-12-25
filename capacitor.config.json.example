@@ -1,0 +1,9 @@
+{
+  "appId": "ye.school.todaypioneers.portal",
+  "appName": "بوابة طلائع الغد الذكية",
+  "webDir": "www",
+  "server": {
+    "url": "https://YOUR-DEPLOYED-PORTAL-URL",
+    "cleartext": false
+  }
+}
